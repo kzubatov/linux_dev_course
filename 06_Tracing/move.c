@@ -21,6 +21,7 @@ enum
   FAILED_WRITE = -1,
   FAILED_CLOSE = -1,
   FAILED_UNLINK = -1,
+  MAX_WRITE_READ_ATTEMPTS = 10,
 };
 
 enum Error
@@ -34,8 +35,9 @@ enum Error
   OUTFILE_OPEN = 6,
   OUTFILE_STAT = 7,
   OUTFILE_WRITE = 8,
-  OUTFILE_NOT_REG = 9,
-  SAME_FILE = 10,
+  OUTFILE_WRITE_EMPTY = 9,
+  OUTFILE_NOT_REG = 10,
+  SAME_FILE = 11,
   INFILE_CLOSE = 1 << 4,
   OUTFILE_CLOSE = 1 << 5,
   INFILE_DELETE = 1 << 6,
@@ -44,8 +46,16 @@ enum Error
 
 static int infile_fd = INVALID_FD;
 static int outfile_fd = INVALID_FD;
-static const char* file_to_delete = NULL;
-static int delete_infile = 0;
+static const char* infile = NULL;
+static const char* outfile = NULL;
+
+static enum Delete
+{
+  Nothing,
+  Input,
+  Output,
+} delete_target = Nothing;
+
 static void do_exit(enum Error code)
 {
   if (infile_fd != INVALID_FD)
@@ -53,18 +63,20 @@ static void do_exit(enum Error code)
     {
       perror("Failed to close infile");
       code |= INFILE_CLOSE;
+      delete_target = delete_target == Nothing ? Nothing : Output;
     }
   if (outfile_fd != INVALID_FD)
     if (close(outfile_fd) == FAILED_CLOSE)
     {
       perror("Failed to close outfile");
       code |= OUTFILE_CLOSE;
+      delete_target = delete_target == Nothing ? Nothing : Output;
     }
-  if (file_to_delete != NULL)
-    if (unlink(file_to_delete) == FAILED_UNLINK)
+  if (delete_target != Nothing)
+    if (unlink(delete_target == Input ? infile : outfile) == FAILED_UNLINK)
     {
-      perror(delete_infile ? "Failed to remove infile" : "Failed to remove outfile");
-      code |= delete_infile ? INFILE_DELETE : OUTFILE_DELETE;
+      perror(delete_target == Input ? "Failed to remove infile" : "Failed to remove outfile");
+      code |= delete_target == Input ? INFILE_DELETE : OUTFILE_DELETE;
     }
   _exit(code);
 }
@@ -77,10 +89,11 @@ int main(int argc, char* argv[])
     do_exit(USAGE);
   }
 
-  const char* infile = argv[INFILE_ARG_NO];
-  const char* outfile = argv[OUTFILE_ARG_NO];
+  infile = argv[INFILE_ARG_NO];
+  outfile = argv[OUTFILE_ARG_NO];
 
-  infile_fd = open(infile, O_RDONLY);
+  // only ro regular files are expected
+  infile_fd = open(infile, O_RDONLY | O_NONBLOCK | O_NOFOLLOW);
   if (infile_fd == INVALID_FD)
   {
     perror("Failed to open infile");
@@ -99,7 +112,8 @@ int main(int argc, char* argv[])
   }
 
   struct stat outfileStat;
-  if (stat(outfile, &outfileStat) == STAT_ERROR)
+  // symlink are not supported (and not required:))
+  if (lstat(outfile, &outfileStat) == STAT_ERROR)
   {
     if (errno != ENOENT)
     {
@@ -110,7 +124,7 @@ int main(int argc, char* argv[])
   }
   else if (!S_ISREG(outfileStat.st_mode))
   {
-    fprintf(stderr, "outfile is no a regular file\n");
+    fprintf(stderr, "outfile is not a regular file\n");
     do_exit(OUTFILE_NOT_REG);
   }
   else if (infileStat.st_dev == outfileStat.st_dev && infileStat.st_ino == outfileStat.st_ino)
@@ -120,35 +134,61 @@ int main(int argc, char* argv[])
   }
 
   // If outfile is created, create it with same mode
-  int infileMode = infileStat.st_mode & 0777;
+  mode_t infileMode = infileStat.st_mode & 0777;
   mode_t oldUmask = umask(0);
-  outfile_fd = creat(outfile, infileMode);
+  outfile_fd = open(outfile, O_TRUNC | O_CREAT | O_WRONLY, infileMode);
+  int openErrno = errno;
   umask(oldUmask);
 
   if (outfile_fd == INVALID_FD)
   {
+    errno = openErrno;
     perror("Failed to open outfile");
     do_exit(OUTFILE_OPEN);
   }
-  file_to_delete = outfile;
+  delete_target = Output;
 
   unsigned char tmp[TMP_BUF_SIZE];
-  int count = 0;
-  while ((count = read(infile_fd, tmp, TMP_BUF_SIZE)) != 0)
+  ssize_t readCount = 0;
+  int readAttempt = 0;
+  while ((readCount = read(infile_fd, tmp, TMP_BUF_SIZE)) != 0)
   {
-    if (count == FAILED_READ)
+    readAttempt++;
+    if (readCount == FAILED_READ)
     {
+      // try again
+      if (readAttempt < MAX_WRITE_READ_ATTEMPTS && errno == EINTR)
+        continue;
       perror("Failed to read from infile");
       do_exit(INFILE_READ);
     }
-    if (write(outfile_fd, tmp, count) == FAILED_WRITE)
+    ssize_t writeCount = 0;
+    int writeAttempts = 0;
+    while (writeCount < readCount)
     {
-      perror("Failed to write to outfile");
-      do_exit(OUTFILE_WRITE);
+      ssize_t writeCountTmp = write(outfile_fd, tmp + writeCount, readCount - writeCount);
+      writeAttempts++;
+      if (writeCountTmp <= 0)
+      {
+        if (writeCountTmp == FAILED_WRITE)
+        {
+          if (writeAttempts < MAX_WRITE_READ_ATTEMPTS && errno == EINTR)
+            continue;
+
+          perror("Failed to write to outfile");
+          do_exit(OUTFILE_WRITE);
+        }
+
+        fprintf(stderr, "Failed to write to outfile, 0 was written\n");
+        do_exit(OUTFILE_WRITE_EMPTY);
+      }
+      writeAttempts = 0;
+      writeCount += writeCountTmp;
     }
+    readAttempt = 0;
   }
-  delete_infile = 1;
-  file_to_delete = infile;
+
+  delete_target = Input;
 
   do_exit(SUCCESS);
 }
