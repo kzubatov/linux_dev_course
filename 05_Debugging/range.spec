@@ -13,7 +13,7 @@ BuildRequires:  make gcc
 Print an arithmetic progression, one number per line, like Python's range().
 
 %prep
-%setup
+%setup -c
 
 %build
 make range
