@@ -1,0 +1,10 @@
+rhasher
+
+Simple cli for rhash lib.
+See rhasher --help for supported hash methods
+Usage: ./rhasher 
+> <hash> "<string> - base64 hash of string
+> <hash> <filename> - base64 hash of file
+> <HASH> "<string> - hex hash of string
+> <HASH> <filename> - hex hash of file
+

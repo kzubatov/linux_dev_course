@@ -23,8 +23,10 @@ printf 'HelloWorld' > "$tmp/input.txt"
 md5=$(md5sum "$tmp/input.txt" | cut -d' ' -f1)
 sha1=$(sha1sum "$tmp/input.txt" | cut -d' ' -f1)
 
-md5_base64=$(printf '%s' "$md5" | xxd -r -p | base64)
-sha1_base64=$(printf '%s' "$sha1" | xxd -r -p | base64)
+#md5_base64=$(printf '%s' "$md5" | xxd -r -p | base64)
+#sha1_base64=$(printf '%s' "$sha1" | xxd -r -p | base64)
+md5_base64=$(echo "aOEJ8PQMpyoV4FzCJ4b45g==")
+sha1_base64=$(echo "24rBwlnridShMbJTus/KXzGdVPI=")
 
 # Hashing files
 check "MD5 file" \

@@ -2,7 +2,7 @@
 # Process this file with autoconf to produce a configure script.
 
 AC_PREREQ([2.72])
-AC_INIT([rhasher], [0.1], [zubatovks@mail.ru])
+AC_INIT([rhasher], [0.0.1], [zubatovks@mail.ru])
 AC_CONFIG_SRCDIR([rhasher.c])
 AC_CONFIG_HEADERS([config.h])
 
