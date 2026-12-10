@@ -1,3 +1,5 @@
+#include "config.h"
+
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -100,7 +102,7 @@ static void process(char* line)
   const int id = all_methods[idx];
 
   int res;
-  char digest[64]; // should be enough, according to docs
+  unsigned char digest[64]; // should be enough, according to docs
   if (fileOrLine[0] == '"')
     res = rhash_msg(id, fileOrLine + 1, strlen(fileOrLine + 1), digest);
   else
