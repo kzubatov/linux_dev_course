@@ -3,6 +3,9 @@ AM_CFLAGS = -std=c11 -Wall -Wextra -Werror
 bin_PROGRAMS=rhasher
 rhasher_SOURCES=rhasher.c
 
+TESTS = tests.sh
+EXTRA_DIST = $(TESTS)
+
 .PHONY: maintainer-clean-local
 maintainer-clean-local:
 	rm -rf $(srcdir)/autom4te.cache
@@ -20,3 +23,5 @@ maintainer-clean-local:
 	rm -f $(srcdir)/COPYING
 	rm -f $(srcdir)/INSTALL
 	rm -f $(srcdir)/config.*
+	rm -rf $(srcdir)/.deps
+	rm -rf $(srcdir)/*~
