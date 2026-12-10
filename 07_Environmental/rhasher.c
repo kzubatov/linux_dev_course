@@ -2,6 +2,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <ctype.h>
+#include <unistd.h>
 
 #include <rhash.h>
 #if USE_READLINE
@@ -129,7 +130,7 @@ static char* line_read = (char*)NULL;
 
 /* Read a string, and return a pointer to it.
    Returns NULL on EOF. */
-static char* rl_gets()
+static char* rl_gets(const char* prompt)
 {
   /* If the buffer has already been allocated,
      return the memory to the free pool. */
@@ -140,7 +141,7 @@ static char* rl_gets()
   }
 
   /* Get a line from the user. */
-  line_read = readline("> ");
+  line_read = readline(prompt);
 
   /* If the line has any text in it,
      save it on the history. */
@@ -150,34 +151,34 @@ static char* rl_gets()
   return (line_read);
 }
 
-static void cli_loop(void)
+static void cli_loop(const char* prompt)
 {
   char* line = NULL;
   for (;;)
   {
-    line = rl_gets();
+    line = rl_gets(prompt);
     if (line == NULL)
       return;
     process(line);
   }
 }
 #else
-static void cli_loop(void)
+static void cli_loop(const char* prompt)
 {
   ssize_t lineSize = -1;
   char* line = NULL;
   size_t lineCap = 0;
   for (;;)
   {
-    putchar('>');
-    putchar(' ');
+    printf("%s", prompt);
     fflush(stdout);
     lineSize = getline(&line, &lineCap, stdin);
     if (lineSize == -1)
       break;
     process(line);
   }
-  putchar('\n');
+  if (prompt != NULL && prompt[0] != '\0')
+    putchar('\n');
   free(line);
 }
 #endif
@@ -196,7 +197,8 @@ int main(int argc, const char** argv)
     return 0;
   }
 
-  cli_loop();
+  const char* prompt = isatty(STDIN_FILENO) ? "> " : "";
+  cli_loop(prompt);
 
   close_rhash();
   return 0;
