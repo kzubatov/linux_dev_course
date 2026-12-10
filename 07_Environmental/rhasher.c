@@ -3,7 +3,11 @@
 #include <string.h>
 #include <ctype.h>
 
-#include "rhash.h"
+#include <rhash.h>
+#if USE_READLINE
+#include <readline/readline.h>
+#include <readline/history.h>
+#endif
 
 int all_methods[RHASH_HASH_COUNT];
 char* supported_methods_str = NULL;
@@ -74,7 +78,9 @@ static void process(char* line)
   const int base64 = firstHashC == hashMethod[0];
 
   const char* currMethod = strstr(supported_methods_str, hashMethod);
-  if (currMethod == NULL || currMethod[strlen(hashMethod)] != ';')
+  const int correctStart =
+    currMethod != NULL && (currMethod == supported_methods_str || *(currMethod - 1) == ';');
+  if (!correctStart || currMethod[strlen(hashMethod)] != ';')
   {
     fprintf(stderr, "Unsupported hash method <%s>\n", hashMethod);
     return;
@@ -117,20 +123,47 @@ static void process(char* line)
   printf("%s\n", msg);
 }
 
-int main(int argc, const char** argv)
-{
-  init_rhash();
+#if USE_READLINE
+/* A static variable for holding the line. */
+static char* line_read = (char*)NULL;
 
-  if (argc == 2 && (strcmp(argv[1], "-h") == 0 || strcmp(argv[1], "--help") == 0))
+/* Read a string, and return a pointer to it.
+   Returns NULL on EOF. */
+static char* rl_gets()
+{
+  /* If the buffer has already been allocated,
+     return the memory to the free pool. */
+  if (line_read)
   {
-    printf(
-      "rhasher: simple cli wrapper of rhash lib\n"
-      "Supported methods: %s\n",
-      supported_methods_str);
-    close_rhash();
-    return 0;
+    free(line_read);
+    line_read = (char*)NULL;
   }
 
+  /* Get a line from the user. */
+  line_read = readline("> ");
+
+  /* If the line has any text in it,
+     save it on the history. */
+  if (line_read && *line_read)
+    add_history(line_read);
+
+  return (line_read);
+}
+
+static void cli_loop(void)
+{
+  char* line = NULL;
+  for (;;)
+  {
+    line = rl_gets();
+    if (line == NULL)
+      return;
+    process(line);
+  }
+}
+#else
+static void cli_loop(void)
+{
   ssize_t lineSize = -1;
   char* line = NULL;
   size_t lineCap = 0;
@@ -146,6 +179,24 @@ int main(int argc, const char** argv)
   }
   putchar('\n');
   free(line);
+}
+#endif
+
+int main(int argc, const char** argv)
+{
+  init_rhash();
+
+  if (argc == 2 && (strcmp(argv[1], "-h") == 0 || strcmp(argv[1], "--help") == 0))
+  {
+    printf(
+      "rhasher: simple cli wrapper of rhash lib\n"
+      "Supported methods: %s\n",
+      supported_methods_str);
+    close_rhash();
+    return 0;
+  }
+
+  cli_loop();
 
   close_rhash();
   return 0;
