@@ -2,3 +2,21 @@ AM_CFLAGS = -std=c11 -Wall -Wextra -Werror
 
 bin_PROGRAMS=rhasher
 rhasher_SOURCES=rhasher.c
+
+.PHONY: maintainer-clean-local
+maintainer-clean-local:
+	rm -rf $(srcdir)/autom4te.cache
+	rm -f $(srcdir)/aclocal.m4
+	rm -f $(srcdir)/configure
+	rm -f $(srcdir)/configure~
+	rm -f $(srcdir)/config.h.in
+	rm -f $(srcdir)/config.h.in~
+	rm -f $(srcdir)/Makefile.in
+	rm -f $(srcdir)/compile
+	rm -f $(srcdir)/depcomp
+	rm -f $(srcdir)/install-sh
+	rm -f $(srcdir)/missing
+	rm -f $(srcdir)/test-driver
+	rm -f $(srcdir)/COPYING
+	rm -f $(srcdir)/INSTALL
+	rm -f $(srcdir)/config.*
