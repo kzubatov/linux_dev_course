@@ -12,8 +12,8 @@
 #include <readline/history.h>
 #endif
 
-int all_methods[RHASH_HASH_COUNT];
-char* supported_methods_str = NULL;
+static int all_methods[RHASH_HASH_COUNT];
+static char* supported_methods_str = NULL;
 
 static void init_rhash()
 {
@@ -52,7 +52,7 @@ static void init_rhash()
   {
     const char* method = rhash_get_name(all_methods[i]);
     for (; *method != '\0'; method++)
-      *ptr++ = tolower(*method);
+      *ptr++ = tolower((unsigned char)*method);
     *ptr++ = ';';
   }
   *ptr = '\0';
@@ -65,33 +65,46 @@ static void close_rhash()
 
 static void process(char* line)
 {
-  char* hashMethod = strtok(line, " \n");
-  const char* fileOrLine = strtok(NULL, " \n");
+  char* hashMethod = strtok(line, " \t\r\n");
+  const char* fileOrLine = strtok(NULL, " \t\r\n");
   if (hashMethod == NULL)
     return;
   if (fileOrLine == NULL)
   {
-    fprintf(stderr, "No second argument\n");
+    fprintf(stderr, "No second argument (file or string)\n");
+    return;
+  }
+
+  if (strchr(hashMethod, ';') != NULL)
+  {
+    fprintf(stderr, "Unsupported hash method <%s>\n", hashMethod);
     return;
   }
 
   const char firstHashC = hashMethod[0];
   for (int i = 0; hashMethod[i]; ++i)
-    hashMethod[i] = tolower(hashMethod[i]);
+    hashMethod[i] = tolower((unsigned char)hashMethod[i]);
   const int base64 = firstHashC == hashMethod[0];
+  const size_t methodLen = strlen(hashMethod);
 
-  const char* currMethod = strstr(supported_methods_str, hashMethod);
-  const int correctStart =
-    currMethod != NULL && (currMethod == supported_methods_str || *(currMethod - 1) == ';');
-  if (!correctStart || currMethod[strlen(hashMethod)] != ';')
+  const char* supported_methods_start = supported_methods_str;
+  const char* currMethod = NULL;
+  while (1)
   {
-    fprintf(stderr, "Unsupported hash method <%s>\n", hashMethod);
-    return;
-  }
-  if (fileOrLine == NULL)
-  {
-    fprintf(stderr, "<%s> has no line/file argument\n", hashMethod);
-    return;
+    currMethod = strstr(supported_methods_start, hashMethod);
+    if (currMethod == NULL)
+    {
+      fprintf(stderr, "Unsupported hash method <%s>\n", hashMethod);
+      return;
+    }
+
+    const int correctStart = currMethod == supported_methods_str || *(currMethod - 1) == ';';
+    const int correctEnd = currMethod[methodLen] == ';';
+    if (correctStart && correctEnd)
+      break;
+
+    // substr of a method was found, skip it and try to find exact match
+    supported_methods_start = currMethod + 1;
   }
 
   int idx = 0;
@@ -103,21 +116,27 @@ static void process(char* line)
 
   int res;
   unsigned char digest[64]; // should be enough, according to docs
-  if (fileOrLine[0] == '"')
+  const int isFile = fileOrLine[0] != '"';
+  if (!isFile)
     res = rhash_msg(id, fileOrLine + 1, strlen(fileOrLine + 1), digest);
   else
     res = rhash_file(id, fileOrLine, digest);
 
   if (res < 0)
   {
-    fprintf(stderr, "<%s> digest calc failed for <%s>\n", hashMethod, fileOrLine);
+    fprintf(
+      stderr,
+      "<%s> digest calc failed for <%s> %s\n",
+      hashMethod,
+      fileOrLine,
+      isFile ? "(wrong file?)" : "");
     return;
   }
 
   char msg[130];
-  res =
+  size_t wr =
     rhash_print_bytes(msg, digest, rhash_get_digest_size(id), (base64 ? RHPR_BASE64 : RHPR_HEX));
-  if (res < 0)
+  if (wr == 0)
   {
     fprintf(stderr, "failed to print bytes\n");
     return;
@@ -127,44 +146,39 @@ static void process(char* line)
 }
 
 #if USE_READLINE
-/* A static variable for holding the line. */
 static char* line_read = (char*)NULL;
 
-/* Read a string, and return a pointer to it.
-   Returns NULL on EOF. */
 static char* rl_gets(const char* prompt)
 {
-  /* If the buffer has already been allocated,
-     return the memory to the free pool. */
   if (line_read)
   {
     free(line_read);
     line_read = (char*)NULL;
   }
 
-  /* Get a line from the user. */
   line_read = readline(prompt);
 
-  /* If the line has any text in it,
-     save it on the history. */
   if (line_read && *line_read)
     add_history(line_read);
 
   return (line_read);
 }
 
-static void cli_loop(const char* prompt)
+static void cli_loop_readline(const char* prompt)
 {
   char* line = NULL;
   for (;;)
   {
     line = rl_gets(prompt);
     if (line == NULL)
-      return;
+      break;
     process(line);
   }
+
+  clear_history();
 }
-#else
+#endif
+
 static void cli_loop(const char* prompt)
 {
   ssize_t lineSize = -1;
@@ -183,7 +197,6 @@ static void cli_loop(const char* prompt)
     putchar('\n');
   free(line);
 }
-#endif
 
 int main(int argc, const char** argv)
 {
@@ -199,8 +212,14 @@ int main(int argc, const char** argv)
     return 0;
   }
 
-  const char* prompt = isatty(STDIN_FILENO) ? "> " : "";
-  cli_loop(prompt);
+  const int tty = isatty(STDIN_FILENO);
+  const char* prompt = tty ? "> " : "";
+#if USE_READLINE
+  if (tty)
+    cli_loop_readline(prompt);
+  else
+#endif
+    cli_loop(prompt);
 
   close_rhash();
   return 0;
