@@ -1,0 +1,113 @@
+#include <stdio.h>
+#include <stdlib.h>
+#include <time.h>
+
+enum
+{
+  LEFT,
+  RIGHT,
+  UP,
+  DOWN,
+  TOTAL,
+};
+
+static void dfs(int* visited, int* has_corridor, int size, int x, int y)
+{
+  visited[y * size + x] = 1;
+
+  int randomDirection = rand() % TOTAL;
+  const int base = y * (2 * size - 1) + x;
+
+  for (int i = 0; i < TOTAL; ++i)
+  {
+    int xOffset = 0, yOffset = 0;
+    int wallIndex = base;
+
+    switch (randomDirection)
+    {
+    case LEFT:
+      xOffset = -1;
+      wallIndex -= 1;
+      break;
+    case RIGHT:
+      xOffset = 1;
+      break;
+    case DOWN:
+      yOffset = 1;
+      wallIndex += size - 1;
+      break;
+    case UP:
+      yOffset = -1;
+      wallIndex -= size;
+      break;
+    }
+
+    const int nx = x + xOffset;
+    const int ny = y + yOffset;
+
+    if (nx >= 0 && nx < size && ny >= 0 && ny < size && !visited[ny * size + nx])
+    {
+      has_corridor[wallIndex] = 1;
+      dfs(visited, has_corridor, size, nx, ny);
+    }
+
+    randomDirection = (randomDirection + 1) % TOTAL;
+  }
+}
+
+static void print_wall(int size, char wall)
+{
+  for (int i = 0; i < 2 * size + 1; ++i)
+    putchar(wall);
+  putchar('\n');
+}
+
+static void print_horizontal_line(int** has_corridor, char corridor, char wall, int size)
+{
+  putchar(wall);
+  putchar(corridor);
+  for (int i = 0; i < size - 1; ++i)
+  {
+    putchar(*(*has_corridor)++ ? corridor : wall);
+    putchar(corridor);
+  }
+  putchar(wall);
+  putchar('\n');
+}
+
+
+int main(int argc, char** argv)
+{
+  char wall = '#';
+  char corridor = '.';
+  int size = 6;
+
+  srand(time(NULL));
+
+  int* visited = calloc(size * size + 2 * (size - 1) * size, sizeof(*visited));
+  if (!visited)
+  {
+    perror("calloc");
+    return 1;
+  }
+
+  int* hasCorridor = visited + size * size;
+  dfs(visited, hasCorridor, size, rand() % size, rand() % size);
+
+  print_wall(size, wall);
+  for (int i = 0; i < size - 1; ++i)
+  {
+    print_horizontal_line(&hasCorridor, corridor, wall, size);
+    putchar(wall);
+    for (int j = 0; j < size; ++j)
+    {
+      putchar(*hasCorridor++ ? corridor : wall);
+      putchar(wall);
+    }
+    putchar('\n');
+  }
+  print_horizontal_line(&hasCorridor, corridor, wall, size);
+  print_wall(size, wall);
+  free(visited);
+  return 0;
+}
