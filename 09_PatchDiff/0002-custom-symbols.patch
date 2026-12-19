@@ -1,0 +1,46 @@
+From 64e6347299c46a3a5c4d5e62ad47024ebe9da8cb Mon Sep 17 00:00:00 2001
+From: kzubatov <zubatovks@mail.ru>
+Date: Sat, 19 Dec 2026 23:02:05 +0300
+Subject: [PATCH 2/3] custom symbols
+
+---
+ 09_PatchDiff/lab.c | 17 +++++++++++++----
+ 1 file changed, 13 insertions(+), 4 deletions(-)
+
+diff --git a/09_PatchDiff/lab.c b/09_PatchDiff/lab.c
+index 8e6688d..4d8f693 100644
+--- a/09_PatchDiff/lab.c
++++ b/09_PatchDiff/lab.c
+@@ -82,16 +82,25 @@ int main(int argc, char** argv)
+   char corridor = '.';
+   int size = 6;
+ 
+-  if (argc != 2)
++  if (argc != 3)
+   {
+-    fprintf(stderr, "Usage: %s size\n", argv[0]);
++    fprintf(stderr, "Usage: %s symbols size\n", argv[0]);
+     return 1;
+   }
+ 
++  if (!argv[1][0] || !argv[1][1] || argv[1][2] || argv[1][0] == argv[1][1])
++  {
++    fprintf(stderr, "Invalid lab symbols\n");
++    return 1;
++  }
++
++  corridor = argv[1][0];
++  wall = argv[1][1];
++
+   char* end;
+-  size = strtol(argv[1], &end, 10);
++  size = strtol(argv[2], &end, 10);
+   const int limit = 580; // stack overflow on 581
+-  if (end == argv[1] || *end || size < 1 || size > limit)
++  if (end == argv[2] || *end || size < 1 || size > limit)
+   {
+     fprintf(stderr, "Invalid lab size, limit is %d\n", limit);
+     return 1;
+-- 
+2.50.1
+
