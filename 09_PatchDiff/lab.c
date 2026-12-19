@@ -82,6 +82,20 @@ int main(int argc, char** argv)
   char corridor = '.';
   int size = 6;
 
+  if (argc != 2)
+  {
+    fprintf(stderr, "Usage: %s size\n", argv[0]);
+    return 1;
+  }
+
+  char* end;
+  size = strtol(argv[1], &end, 10);
+  const int limit = 580; // stack overflow on 581
+  if (end == argv[1] || *end || size < 1 || size > limit)
+  {
+    fprintf(stderr, "Invalid lab size, limit is %d\n", limit);
+    return 1;
+  }
   srand(time(NULL));
 
   int* visited = calloc(size * size + 2 * (size - 1) * size, sizeof(*visited));
