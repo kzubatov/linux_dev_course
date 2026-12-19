@@ -1,6 +1,7 @@
 #include <stdio.h>
 #include <stdlib.h>
-#include <time.h>
+#include <limits.h>
+#include <errno.h>
 
 enum
 {
@@ -82,30 +83,39 @@ int main(int argc, char** argv)
   char corridor = '.';
   int size = 6;
 
-  if (argc != 3)
+  if (argc != 4)
   {
-    fprintf(stderr, "Usage: %s symbols size\n", argv[0]);
+    fprintf(stderr, "Usage: %s seed symbols size\n", argv[0]);
     return 1;
   }
 
-  if (!argv[1][0] || !argv[1][1] || argv[1][2] || argv[1][0] == argv[1][1])
+  char* end;
+  errno = 0;
+  unsigned long parsedSeed = strtoul(argv[1], &end, 10);
+  if (errno || end == argv[1] || *end || argv[1][0] == '-' || parsedSeed > UINT_MAX)
+  {
+    fprintf(stderr, "Invalid seed\n");
+    return 1;
+  }
+
+  if (!argv[2][0] || !argv[2][1] || argv[2][2] || argv[2][0] == argv[2][1])
   {
     fprintf(stderr, "Invalid lab symbols\n");
     return 1;
   }
 
-  corridor = argv[1][0];
-  wall = argv[1][1];
+  corridor = argv[2][0];
+  wall = argv[2][1];
 
-  char* end;
-  size = strtol(argv[2], &end, 10);
+  size = strtol(argv[3], &end, 10);
   const int limit = 580; // stack overflow on 581
-  if (end == argv[2] || *end || size < 1 || size > limit)
+  if (end == argv[3] || *end || size < 1 || size > limit)
   {
     fprintf(stderr, "Invalid lab size, limit is %d\n", limit);
     return 1;
   }
-  srand(time(NULL));
+
+  srand((unsigned)parsedSeed);
 
   int* visited = calloc(size * size + 2 * (size - 1) * size, sizeof(*visited));
   if (!visited)
