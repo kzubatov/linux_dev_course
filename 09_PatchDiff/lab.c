@@ -82,16 +82,25 @@ int main(int argc, char** argv)
   char corridor = '.';
   int size = 6;
 
-  if (argc != 2)
+  if (argc != 3)
   {
-    fprintf(stderr, "Usage: %s size\n", argv[0]);
+    fprintf(stderr, "Usage: %s symbols size\n", argv[0]);
     return 1;
   }
 
+  if (!argv[1][0] || !argv[1][1] || argv[1][2] || argv[1][0] == argv[1][1])
+  {
+    fprintf(stderr, "Invalid lab symbols\n");
+    return 1;
+  }
+
+  corridor = argv[1][0];
+  wall = argv[1][1];
+
   char* end;
-  size = strtol(argv[1], &end, 10);
+  size = strtol(argv[2], &end, 10);
   const int limit = 580; // stack overflow on 581
-  if (end == argv[1] || *end || size < 1 || size > limit)
+  if (end == argv[2] || *end || size < 1 || size > limit)
   {
     fprintf(stderr, "Invalid lab size, limit is %d\n", limit);
     return 1;
