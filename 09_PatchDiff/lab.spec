@@ -16,10 +16,10 @@ BuildRequires:	make gcc
 Simple labyrinth generator. Takes custom seed, graphics and size to produce a labyrinth.
 
 %prep
-%setup 
-%patch1 -p1
-%patch2 -p1
-%patch3 -p1
+%setup -n %name
+%patch1 -p2
+%patch2 -p2
+%patch3 -p2
 
 %build
 %make_build lab
